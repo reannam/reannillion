@@ -1,18 +1,20 @@
 # Reannillion
 
-A one-day, Reanna-themed rarity quiz for one very specific player. It keeps the satisfying “give a valid but uncommon answer” mechanic while replacing the ocean with a raccoon astronaut’s snack hunt through space: common answers find crumbs and rare answers bring home the ultimate haul.
+I'm bored after submitting all my MSc coursework over the Christmas break, so I created a me version of Krillion to annoy my family with. The questions are hard-coded for one run only, since I don't imagine anyone playing this more than once...
+
+I made it raccoon themed instead of the Krillion deep dive, which should make question one's 10 point answer obvious...
 
 ## The seven questions
 
-1. What is an animal that Reanna has ever called her favourite animal?
+1. Name an animal that Reanna has ever called her favourite animal.
 2. Name a song in Reanna’s Spotify Wrapped 2026.
 3. Name a city Reanna has visited.
-4. Name a TV series Reanna has watched more than once.
-5. Name a food Reanna would happily eat for dinner.
-6. Name something Reanna almost always carries in her bag.
-7. Name a phrase or word Reanna says a lot.
+4. Name an app on Reanna's phone.
+5. Name a food Reanna enjoys.
+6. Name a hobby or phase Reanna has had.
+7. Name a toy Reanna had as a child.
 
-You can edit all question text later in Supabase without redeploying.
+All questions can be edited in Supabase :)
 
 ## Run locally
 
@@ -44,8 +46,6 @@ The scoring bands are:
 | 60 | Rare |
 | 85 | Very rare |
 | 100 | One in a Reannillion |
-
-Rarity is editorial: because there is one player, you decide the level. Use 10 for the first thing he is likely to think of, 30 for a less obvious answer, 60 for a shared-memory answer, 85 for an obscure detail, and 100 for the funniest or most specific possible answer.
 
 ## Deploy to Vercel
 
