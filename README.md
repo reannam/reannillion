@@ -1,38 +1,60 @@
 # Reannillion
 
-I'm bored after submitting all my MSc coursework over the Christmas break, so I created a me version of Krillion to annoy my family with. The questions are hard-coded for one run only, since I don't imagine anyone playing this more than once...
+I got bored over the Christmas break after handing in all my MSc coursework, so I made a me-version of Krillion to annoy my family with. It's seven questions about me, and the less obvious I think your answer is, the more points you get.
 
-I made it raccoon themed instead of the Krillion deep dive, which should make question one's 10 point answer obvious...
+Mine is raccoon-themed, which should make a 10-point answer to question one fairly obvious…
 
-## The seven questions
+[Play Reannillion](https://reannillion.vercel.app)
+
+## My seven questions
 
 1. Name an animal that Reanna has ever called her favourite animal.
 2. Name a song in Reanna’s Spotify Wrapped 2026.
 3. Name a city Reanna has visited.
-4. Name an app on Reanna's phone.
+4. Name an app on Reanna’s phone.
 5. Name a dinner food Reanna enjoys.
 6. Name a hobby or phase Reanna has had.
 7. Name a toy Reanna had as a child.
 
-All questions can be edited in Supabase :)
+I wrote one set of questions because I don't imagine anyone will want to play it twice. The questions and answers live in Supabase, so I can still change them whenever I like.
+
+| Points | How rare was it? |
+| ---: | --- |
+| 10 | Obvious |
+| 15 | Too clever |
+| 30 | Uncommon |
+| 60 | Rare |
+| 85 | Very rare |
+| 100 | One in a Reannillion |
+
+At the end you can see what you guessed, how many points you got, and all the answers I would have accepted. A few answers come with fun facts. You can also leave a nickname for the leaderboard.
+
+## Fork it and make it about you
+
+1. Click **Fork** on GitHub, then clone your fork. Give it a name and pick seven questions you’d actually want your friends to answer.
+2. Pick a game slug, something like `yourname-2026`. In [the baseline migration](supabase/migrations/202612230001_initial_reannillion.sql), edit the seed section near the bottom. Change the slug, title and intro in `game_days`, then replace my seven prompts. Keep the question positions at 1–7 so the questions and answers line up. If you plan to use [the schema copy](supabase/schema.sql) instead, make the same seed edits there.
+3. Create your own Supabase project and follow the [setup below](#supabase-setup). Use the same slug in your seed SQL, `.env.local`, and Vercel’s `GAME_SLUG` setting.
+4. Add your own accepted answers and scores in Supabase. I’d start with one obvious answer and a few rarer ones per question, then add aliases for things people are likely to type. If you use the answer generator, replace my source lists and check that the generated SQL uses your slug before running it. If you’re keeping your answers a surprise, leave your source lists and generated answer SQL out of the public fork.
+5. Make it look like yours. Search the repo for `Reannillion`, `Reanna` and `raccoon` to find the bits of copy and branding you might want to change. Start with [the game component](components/game.tsx) for on-screen copy and check [the public folder](public/) for assets. If you use demo mode, play through that too so you catch any of my sample content you want to replace.
+6. Play a full round locally with `DEMO_MODE=false`. Check that a known answer scores correctly, all seven questions appear, the answer key opens at the end, and your score lands on the leaderboard. Then [deploy your fork](#deploy-to-vercel).
 
 ## Run locally
 
-1. Install Node.js 20 or newer.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and fill in its values. `.env.local` is ignored by Git, so it is the correct local home for the Supabase secret.
-4. If Supabase is not ready yet, set `DEMO_MODE=true` to test the complete interface with pretend scores. Switch it back to `false` when testing the real answer database.
-5. Run `npm run dev`, then open `http://localhost:3000`.
+Install Node.js 20.9 or newer, then run:
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). If you’re just trying out the interface, set `DEMO_MODE=true` in `.env.local` to play with pretend scores. For a real round, fill in the Supabase settings below, set `DEMO_MODE=false`, and restart the dev server.
 
 ## Supabase setup
 
-1. Create a project at [supabase.com](https://supabase.com) and wait for it to finish provisioning.
-2. Open **SQL Editor → New query**, paste in all of `supabase/migrations/202612230001_initial_reannillion.sql`, and run it. This is the complete baseline for a fresh project: it creates the game, seven questions, private answers, optional fun facts, and leaderboard. Forkers can edit the seeded game details and questions near the bottom of that file first. `supabase/schema.sql` mirrors the same baseline and is safe to rerun: it updates question wording in place, so existing answer rows stay attached.
-3. Open the project's **Connect** dialog and copy the **Project URL**. Put it in `.env.local` as `SUPABASE_URL`.
-4. Open **Project Settings → API Keys → Publishable and secret API keys**. If the project does not have the new keys yet, choose **Create new API keys**. Reveal/copy the default secret key beginning `sb_secret_` and put it in `.env.local` as `SUPABASE_SECRET_KEY`.
-5. You do **not** need the publishable key or a `NEXT_PUBLIC_SUPABASE_*` variable for this game. All database access happens in server-only Next.js routes.
-6. Never commit, screenshot, message, or expose `SUPABASE_SECRET_KEY`. It bypasses row-level security. It belongs only in `.env.local` and Vercel's encrypted environment variables. If it leaks, rotate it in Supabase and replace it in Vercel.
-7. Your completed local file should look like this:
+1. Create a project in [Supabase](https://supabase.com). In **SQL Editor**, run the full [baseline migration](supabase/migrations/202612230001_initial_reannillion.sql). It creates the game, questions, answers and leaderboard tables, then seeds the game and prompts. The baseline already includes fun facts and the 15-point tier.
+2. Copy the **Project URL** from **Connect**. Use the plain URL ending in `.supabase.co`, with no `/rest/v1` on the end. The Supabase client adds that path itself.
+3. In **Project Settings → API Keys**, copy a secret key beginning `sb_secret_`. Add it to `.env.local` with the rest of your settings:
 
    ```env
    SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -41,80 +63,43 @@ All questions can be edited in Supabase :)
    DEMO_MODE=false
    ```
 
-8. Open **Table Editor → answers**. For each accepted answer, add:
-   - `question_id`: choose the corresponding question;
-   - `canonical_answer`: the version shown after it is accepted;
-   - `aliases`: optional spellings/nicknames as a Postgres array, for example `{"red pandas","panda"}`;
-   - `rarity_score`: exactly `10`, `15`, `30`, `60`, `85`, or `100`;
-   - `fun_fact`: optional text shown beneath the accepted answer. Leave it `NULL` for no fact.
+   Change `GAME_SLUG` if you used a different one in the seed. Keep the secret in your Git-ignored `.env.local` and Vercel’s server-side environment variables. All database access goes through Next.js server routes, so you can leave RLS enabled with no public policies. The app only needs the secret key.
 
-### Load Reanna's answer lists
+4. In **Table Editor → answers**, add a row for each accepted answer:
 
-The source lists for questions 1–7 live in the repository root. Run:
+   | Field | What goes in it |
+   | --- | --- |
+   | `question_id` | The ID of the question this answer belongs to |
+   | `canonical_answer` | The answer as you want it shown to players |
+   | `aliases` | Optional variants, e.g. `{"red pandas","panda"}` |
+   | `rarity_score` | One of `10`, `15`, `30`, `60`, `85` or `100` |
+   | `fun_fact` | Optional text shown with the answer, or `NULL` |
 
-```bash
-npm run generate:answers
-```
+### Use the answer lists
 
-This rebuilds the rerunnable SQL files in `supabase/answers/`. The generator also adds conservative aliases for common misspellings, abbreviations, alternative names, contractions, and app-title variants. Square brackets in grouped source files add aliases (for example `girl dinner [picky bits]`), and a spaced slash adds equivalent wording (for example `drama / acting`). Its collision check stops generation if one normalized alias would point to two different answers. In Supabase **SQL Editor**, run the files in order:
+If you want to play my version locally, the source lists for my seven questions are in the repo root. Run `npm run generate:answers`, then run [`question-01.sql` through `question-07.sql`](supabase/answers/) in order in the Supabase SQL Editor.
 
-1. `supabase/answers/question-01.sql`
-2. `supabase/answers/question-02.sql`
-3. `supabase/answers/question-03.sql`
-4. `supabase/answers/question-04.sql`
-5. `supabase/answers/question-05.sql`
-6. `supabase/answers/question-06.sql`
-7. `supabase/answers/question-07.sql`
+The generator adds aliases for things like abbreviations and common misspellings. You can also add your own with square brackets (`girl dinner [picky bits]`) or use a spaced slash for equivalent answers (`drama / acting`). It stops if two answers would end up sharing the same alias after normalisation.
 
-Each file finds its question using both the game slug and `questions.position`, then upserts the answers. It is safe to run a generated file again after editing a source list. Answers not present in the newer source list are not deleted automatically.
+Each SQL file finds the question by game slug and position, then inserts or updates its answers. You can rerun a file after editing the source list. To remove an answer entirely, delete its row in Supabase as well.
 
-For a Supabase project created before fun facts, the 15-point tier, or the leaderboard were added, run `supabase/add-fun-facts-and-too-clever.sql` followed by `supabase/add-leaderboard.sql`. A fresh project using the baseline migration already includes both, so it should not run those upgrade files.
-
-If `/api/game` says the game is not published, run `supabase/publish-game.sql`. Its final query should return `reannillion-2026` with `published` set to `true`.
-
-### Post-game answer key and leaderboard
-
-The correct-answer bank and leaderboard are not requested or rendered until a player finishes all seven questions. On the results screen, each question shows what the player entered and the points earned; opening it reveals every canonical accepted answer, its score, and any fun fact. Players can then leave a nickname of up to 24 characters with their final score.
-
-This is intentionally a lightweight, trust-based leaderboard for friends and family. The browser submits the final score, so someone calling the API directly could invent one. If this becomes a public competitive game, add server-signed run sessions before treating scores as tamper-proof.
-
-There is no token to put in the browser, in `components/game.tsx`, or in the `public` folder.
-
-The scoring bands are:
-
-| Score | Result |
-|---:|---|
-| 10 | Obvious |
-| 15 | Too clever |
-| 30 | Uncommon |
-| 60 | Rare |
-| 85 | Very rare |
-| 100 | One in a Reannillion |
+If you’re updating an older database that predates fun facts, the 15-point tier or the leaderboard, run [the fun facts migration](supabase/add-fun-facts-and-too-clever.sql) followed by [the leaderboard migration](supabase/add-leaderboard.sql). A fresh database already has both. The [schema copy](supabase/schema.sql) can be rerun to update seeded question wording in place while keeping existing answers attached.
 
 ## Deploy to Vercel
 
-1. Create a GitHub repository and push this folder to it.
-2. Sign in to [vercel.com](https://vercel.com), choose **Add New → Project**, and import that repository.
-3. Vercel should detect **Next.js** automatically. Leave the build command as `next build` and output settings at their defaults.
-4. Before deploying, open **Project → Settings → Environment Variables** and add:
+1. Push your changes to GitHub and import the repo as a new project in [Vercel](https://vercel.com). Use the default Next.js build settings.
+2. Under **Settings → Environment Variables**, add the same four variables from `.env.local` to **Production**, with `DEMO_MODE=false`. Set `SUPABASE_SECRET_KEY` as sensitive. Add the variables to **Preview** too if you want your branch deployments to use Supabase.
+3. Deploy, then play through once on the generated `.vercel.app` URL. If you change an environment variable later, redeploy for it to take effect.
+4. To use your own domain, add it under **Settings → Domains** and follow Vercel’s DNS instructions.
 
-   | Name | Value | Vercel type |
-   |---|---|---|
-   | `SUPABASE_URL` | your Supabase project URL | Config |
-   | `SUPABASE_SECRET_KEY` | the `sb_secret_...` key | Secret |
-   | `GAME_SLUG` | `reannillion-2026` | Config |
-   | `DEMO_MODE` | `false` | Config |
+Questions, answers and fun facts can be edited in Supabase without a redeploy. Code changes go through GitHub and Vercel.
 
-5. Apply all four variables to **Production**. Apply them to **Preview** too if you want Git branches and pull requests to have working previews. Development is optional if you use `.env.local`.
-6. Deploy. If you add or change an environment variable after a deployment, redeploy—the old deployment keeps its old environment values.
-7. Open the generated `*.vercel.app` URL and play through once in a private browser window.
-8. Optional: in **Settings → Domains**, add a custom domain such as `reannillion.com` and follow Vercel’s DNS instructions.
+### If the game says it isn’t published
 
-If you change questions or answers, edit Supabase—no redeploy is needed. If you change code, push to the repository and Vercel will deploy automatically.
+Check that the row in `game_days` matches your `GAME_SLUG` and has `published` set to `true`. For my original slug, [`supabase/publish-game.sql`](supabase/publish-game.sql) sets and checks that flag.
 
-## Before sending the link
+If the row is already published, check Supabase’s API Gateway logs while loading `/api/game`. I hit a 404 because my request went to `/rest/v1/rest/v1/game_days`. If you see that, check the production URL and the Supabase client setup so `/rest/v1` only gets added once.
 
-- Add multiple aliases for likely spelling differences.
-- Make sure every question has at least three accepted answers.
-- Test one accepted answer, one alias, one unknown answer, and one timeout.
-- Check the share button on the phone he will use.
+### A note on the leaderboard
+
+The interface loads the full answer key and leaderboard after all seven questions. I made the scoreboard for friends and family, so it takes the final score on trust. Someone could submit their own score directly to the API. For a competitive version, I’d move scoring and validation to the server.

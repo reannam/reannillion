@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { COMPLETION_STORAGE_KEY } from "@/lib/completion";
 import type { AnswerKeyQuestion, AnswerResult, GameDay, LeaderboardEntry } from "@/lib/types";
 
@@ -145,6 +145,7 @@ export function Game() {
   const [error, setError] = useState("");
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answer, setAnswer] = useState("");
+  const [attemptMessage, setAttemptMessage] = useState("");
   const [seconds, setSeconds] = useState(QUESTION_SECONDS);
   const [results, setResults] = useState<PlayedAnswer[]>([]);
   const [checking, setChecking] = useState(false);
@@ -159,6 +160,8 @@ export function Game() {
   const [answerKeyError, setAnswerKeyError] = useState("");
   const [answerSearches, setAnswerSearches] = useState<Record<string, string>>({});
   const [hasCompleted, setHasCompleted] = useState(false);
+  const answerInputRef = useRef<HTMLInputElement>(null);
+  const questionDeadlineRef = useRef(0);
 
   const loadLeaderboard = useCallback(async () => {
     setLeaderboardLoading(true);
@@ -223,6 +226,7 @@ export function Game() {
     async (submitted: string) => {
       if (!currentQuestion || checking || phase !== "question") return;
       setChecking(true);
+      setAttemptMessage("");
 
       try {
         let result: AnswerResult;
@@ -237,6 +241,13 @@ export function Game() {
           const payload = await response.json();
           if (!response.ok) throw new Error(payload.error ?? "Your answer could not be checked.");
           result = payload as AnswerResult;
+        }
+
+        if (submitted.trim() && !result.accepted) {
+          setAnswer("");
+          setAttemptMessage("That one isn’t in the stash — try another answer while the timer is running.");
+          window.requestAnimationFrame(() => answerInputRef.current?.focus());
+          return;
         }
 
         setResults((previous) => [
@@ -256,20 +267,27 @@ export function Game() {
 
   useEffect(() => {
     if (phase !== "question") return;
-    if (seconds <= 0) {
-      void submitAnswer("");
-      return;
-    }
-    const timer = window.setTimeout(() => setSeconds((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [phase, seconds, submitAnswer]);
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.ceil((questionDeadlineRef.current - Date.now()) / 1000));
+      setSeconds(remaining);
+    };
+    updateTimer();
+    const timer = window.setInterval(updateTimer, 250);
+    return () => window.clearInterval(timer);
+  }, [phase, questionIndex]);
+
+  useEffect(() => {
+    if (phase === "question" && seconds <= 0 && !checking) void submitAnswer("");
+  }, [checking, phase, seconds, submitAnswer]);
 
   const total = useMemo(() => results.reduce((sum, result) => sum + result.score, 0), [results]);
 
   function start() {
     setQuestionIndex(0);
     setAnswer("");
+    setAttemptMessage("");
     setSeconds(QUESTION_SECONDS);
+    questionDeadlineRef.current = Date.now() + QUESTION_SECONDS * 1000;
     setResults([]);
     setLeaderboard([]);
     setLeaderboardError("");
@@ -294,7 +312,9 @@ export function Game() {
     }
     setQuestionIndex((value) => value + 1);
     setAnswer("");
+    setAttemptMessage("");
     setSeconds(QUESTION_SECONDS);
+    questionDeadlineRef.current = Date.now() + QUESTION_SECONDS * 1000;
     setPhase("question");
   }
 
@@ -394,13 +414,23 @@ export function Game() {
           <label htmlFor="answer">Your answer</label>
           <input
             id="answer"
+            ref={answerInputRef}
             autoFocus
             autoComplete="off"
+            aria-describedby={attemptMessage ? "answer-feedback" : undefined}
             maxLength={120}
             value={answer}
-            onChange={(event) => setAnswer(event.target.value)}
+            onChange={(event) => {
+              setAnswer(event.target.value);
+              if (attemptMessage) setAttemptMessage("");
+            }}
             placeholder="What would a clever raccoon say?"
           />
+          {attemptMessage && (
+            <p className="attempt-feedback" id="answer-feedback" role="status">
+              {attemptMessage}
+            </p>
+          )}
           <button className="primary-button" disabled={checking || !answer.trim()}>
             {checking ? "Checking the stash…" : "Lock it in"}
           </button>
