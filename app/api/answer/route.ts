@@ -6,6 +6,7 @@ type AnswerRow = {
   canonical_answer: string;
   aliases: string[] | null;
   rarity_score: number;
+  fun_fact: string | null;
 };
 
 export async function POST(request: NextRequest) {
@@ -19,20 +20,21 @@ export async function POST(request: NextRequest) {
     }
 
     if (process.env.DEMO_MODE === "true") {
-      const demoLevels = [10, 30, 60, 85, 100] as const;
+      const demoLevels = [10, 15, 30, 60, 85, 100] as const;
       const score = demoLevels[normalizeAnswer(submitted).length % demoLevels.length];
       return NextResponse.json({
         accepted: true,
         canonicalAnswer: submitted,
         score,
         tier: tierForScore(score),
+        funFact: score === 15 ? "Demo fact: this is where an answer-specific Reanna story will appear." : null,
       });
     }
 
     const supabase = getServerSupabase();
     const { data, error } = await supabase
       .from("answers")
-      .select("canonical_answer, aliases, rarity_score")
+      .select("canonical_answer, aliases, rarity_score, fun_fact")
       .eq("question_id", questionId);
 
     if (error) throw error;
@@ -50,6 +52,7 @@ export async function POST(request: NextRequest) {
         canonicalAnswer: null,
         score: 0,
         tier: tierForScore(0),
+        funFact: null,
       });
     }
 
@@ -58,6 +61,7 @@ export async function POST(request: NextRequest) {
       canonicalAnswer: match.canonical_answer,
       score: match.rarity_score,
       tier: tierForScore(match.rarity_score),
+      funFact: match.fun_fact,
     });
   } catch (error) {
     console.error(error);

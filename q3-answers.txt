@@ -1,0 +1,41 @@
+Belfast, 10, duh
+Dublin, 10
+Derry, 30
+London, 30
+Gdansk, 60
+Berlin, 30
+Krakow, 30
+Los Angeles [Hollywood, LA], 30
+San Diego, 60
+Madrid, 85
+Barcelona, 85
+Edinburgh, 30
+Prague, 30
+Cork, 60
+Vienna, 30
+Florence, 30
+Pisa, 60
+Williams, 85
+Yosemite [fish town], 60
+San francisco, 60
+Orlando, 60
+Gdynia, 100
+Manchester, 30
+Sheffield, 30
+Amsterdam, 30
+Rotterdam, 60
+Wroclaw, 85
+Charlotte, 85, I've been at the airport...
+Philadelphia, 85, I've been at the airport...
+Seattle, 85, I've been at the airport...
+Manteca, 85, I was in the Bass Pro shop here
+Monterey, 60
+Thousand Oaks, 85, Shopping only...
+Burbank, 60, Where I stayed to see LA
+Grand canyon, 60, If that counts as a city
+Las Vegas, 30, least favourite on the list
+Leeds, 85, I've been at the airport...
+Galway, 30, I think I've been here?
+Armagh, 10
+Lisburn, 30, did you know this was a city?
+Newry, 10

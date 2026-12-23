@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "generate:answers": "node scripts/generate-answer-seeds.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "latest",
