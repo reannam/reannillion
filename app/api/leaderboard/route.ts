@@ -40,20 +40,25 @@ function mapEntry(row: { id: string; nickname: string; score: number; created_at
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const fullLeaderboard = request.nextUrl.searchParams.get("full") === "1";
+
   if (process.env.DEMO_MODE === "true") {
     return NextResponse.json({ entries: DEMO_ENTRIES });
   }
 
   try {
     const { supabase, gameId } = await findGame();
-    const { data, error } = await supabase
+    let query = supabase
       .from("leaderboard_entries")
       .select("id, nickname, score, created_at")
       .eq("game_day_id", gameId)
       .order("score", { ascending: false })
-      .order("created_at", { ascending: true })
-      .limit(25);
+      .order("created_at", { ascending: true });
+
+    if (!fullLeaderboard) query = query.limit(25);
+
+    const { data, error } = await query;
 
     if (error) throw error;
     return NextResponse.json({ entries: (data ?? []).map(mapEntry) });

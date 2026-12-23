@@ -7,9 +7,9 @@ import type { AnswerKeyQuestion } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const DEMO_ANSWERS = [
-  { canonicalAnswer: "Obvious answer", score: 10, tier: "Obvious", funFact: null },
-  { canonicalAnswer: "Too-clever answer", score: 15, tier: "Too clever", funFact: "Answer-specific facts appear here too." },
-  { canonicalAnswer: "One in a Reannillion", score: 100, tier: "One in a Reannillion", funFact: null },
+  { canonicalAnswer: "Obvious answer", aliases: ["the obvious answer"], score: 10, tier: "Obvious", funFact: null },
+  { canonicalAnswer: "Too-clever answer", aliases: ["too clever answer"], score: 15, tier: "Too clever", funFact: "Answer-specific facts appear here too." },
+  { canonicalAnswer: "One in a Reannillion", aliases: ["one in a million"], score: 100, tier: "One in a Reannillion", funFact: null },
 ];
 
 export async function GET() {
@@ -47,7 +47,7 @@ export async function GET() {
 
     const { data: answers, error: answersError } = await supabase
       .from("answers")
-      .select("question_id, canonical_answer, rarity_score, fun_fact")
+      .select("question_id, canonical_answer, aliases, rarity_score, fun_fact")
       .in("question_id", questionIds)
       .order("rarity_score")
       .order("canonical_answer");
@@ -62,6 +62,7 @@ export async function GET() {
         .filter((answer) => answer.question_id === question.id)
         .map((answer) => ({
           canonicalAnswer: answer.canonical_answer,
+          aliases: answer.aliases ?? [],
           score: answer.rarity_score,
           tier: tierForScore(answer.rarity_score),
           funFact: answer.fun_fact,

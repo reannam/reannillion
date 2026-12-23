@@ -18,9 +18,11 @@ export async function GET() {
       .select("id, title, intro")
       .eq("slug", slug)
       .eq("published", true)
-      .single();
+      .maybeSingle();
 
-    if (gameError || !game) {
+    if (gameError) throw gameError;
+
+    if (!game) {
       return NextResponse.json(
         { error: "This Reannillion is not published yet." },
         { status: 404 },

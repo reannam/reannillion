@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { FormEvent, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { COMPLETION_STORAGE_KEY } from "@/lib/completion";
 import type { AnswerKeyQuestion, AnswerResult, GameDay, LeaderboardEntry } from "@/lib/types";
 
 type Phase = "loading" | "intro" | "question" | "reveal" | "results" | "error";
@@ -20,6 +22,17 @@ const RARITY_LEVELS = [
   { score: 85, label: "Very rare" },
   { score: 100, label: "One in a Reannillion" },
 ] as const;
+
+function normalizeSearch(value: string) {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("en-GB")
+    .replace(/[’']/g, "")
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
 
 function RarityGuide({ compact = false }: { compact?: boolean }) {
   return (
@@ -69,23 +82,55 @@ function RaccoonMascot({
   );
 }
 
-function RocketLaunch({ score, tier }: { score: number; tier: string }) {
-  const allowedScore = RARITY_LEVELS.some((level) => level.score === score) ? score : 0;
+function RocketLaunch({ scores, tier, maxScore }: { scores: number[]; tier: string; maxScore: number }) {
+  const roundScore = scores.at(-1) ?? 0;
+  const totalScore = scores.reduce((sum, score) => sum + score, 0);
+  const previousScore = Math.max(0, totalScore - roundScore);
+  const previousAltitude = Math.round((previousScore / maxScore) * 188);
+  const currentAltitude = Math.round((totalScore / maxScore) * 188);
+  const progress = Math.min(100, (totalScore / maxScore) * 100);
+  let runningTotal = 0;
+  const checkpoints = scores.map((score) => {
+    runningTotal += score;
+    return runningTotal;
+  });
+  const journeyStyle = {
+    "--journey-from": `${-previousAltitude}px`,
+    "--journey-to": `${-currentAltitude}px`,
+    "--journey-progress": `${progress}%`,
+  } as CSSProperties;
 
   return (
     <div
-      className={`launch-scene launch-${allowedScore}`}
+      className={`launch-scene ${roundScore === 0 ? "launch-no-gain" : ""}`}
       role="img"
-      aria-label={`The spaceship launched to the ${tier} level for ${score} points`}
+      aria-label={`The spaceship earned ${roundScore} points and climbed to ${totalScore} out of ${maxScore}`}
+      style={journeyStyle}
     >
-      <div className="launch-stars" aria-hidden="true">✦ · ✦ ·</div>
-      <div className="launch-score"><strong>{score}</strong><span>points</span></div>
-      <div className="altitude-lines" aria-hidden="true">
-        {RARITY_LEVELS.map((level) => (
-          <span className={`altitude altitude-${level.score}`} key={level.score}>
-            <b>{level.score}</b>
-          </span>
-        ))}
+      <div className="launch-stars" aria-hidden="true">✦　·　✦　·　✦</div>
+      <div className="launch-sun" aria-hidden="true" />
+      <span className="launch-cloud cloud-one" aria-hidden="true">☁</span>
+      <span className="launch-cloud cloud-two" aria-hidden="true">☁</span>
+      <div className="launch-ground" aria-hidden="true" />
+      <div className="launch-score">
+        <span>this round</span>
+        <strong>+{roundScore}</strong>
+        <small>{tier}</small>
+      </div>
+      <div className="journey-meter" aria-hidden="true">
+        <b className="journey-max">{maxScore}</b>
+        <div className="journey-track">
+          <span className="journey-fill" />
+          {checkpoints.map((checkpoint, index) => (
+            <i
+              className="journey-checkpoint"
+              key={`${index}-${checkpoint}`}
+              style={{ bottom: `${Math.min(100, (checkpoint / maxScore) * 100)}%` }}
+            />
+          ))}
+          <strong className="journey-total">{totalScore}</strong>
+        </div>
+        <b className="journey-min">0</b>
       </div>
       <div className="rocket" aria-hidden="true">
         <Image className="rocket-art" src="/spaceship.png" alt="" width={2000} height={2000} />
@@ -112,6 +157,8 @@ export function Game() {
   const [answerKey, setAnswerKey] = useState<AnswerKeyQuestion[]>([]);
   const [answerKeyLoading, setAnswerKeyLoading] = useState(false);
   const [answerKeyError, setAnswerKeyError] = useState("");
+  const [answerSearches, setAnswerSearches] = useState<Record<string, string>>({});
+  const [hasCompleted, setHasCompleted] = useState(false);
 
   const loadLeaderboard = useCallback(async () => {
     setLeaderboardLoading(true);
@@ -144,6 +191,8 @@ export function Game() {
   }, []);
 
   useEffect(() => {
+    setHasCompleted(window.localStorage.getItem(COMPLETION_STORAGE_KEY) === "true");
+
     fetch("/api/game", { cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json();
@@ -162,6 +211,8 @@ export function Game() {
 
   useEffect(() => {
     if (phase !== "results") return;
+    window.localStorage.setItem(COMPLETION_STORAGE_KEY, "true");
+    setHasCompleted(true);
     void loadLeaderboard();
     void loadAnswerKey();
   }, [loadAnswerKey, loadLeaderboard, phase]);
@@ -226,6 +277,7 @@ export function Game() {
     setScoreSaved(false);
     setAnswerKey([]);
     setAnswerKeyError("");
+    setAnswerSearches({});
     setPhase("question");
   }
 
@@ -304,16 +356,20 @@ export function Game() {
       <section className="card intro-card">
         <span className="edition-sticker">one night only</span>
         <RaccoonMascot pose="waving" />
-        <p className="eyebrow">A very serious quiz about</p>
         <h1>{game.title}</h1>
         <p className="lede">{game.intro}</p>
         <div className="rules">
           <div><strong>7</strong><span>questions</span></div>
           <div><strong>25</strong><span>seconds each</span></div>
-          <div><strong>100</strong><span>rarest score</span></div>
+          <div><strong>{game.questions.length * 100}</strong><span>max total</span></div>
         </div>
         <RarityGuide />
         <button className="primary-button" onClick={start}>Start rummaging</button>
+        {hasCompleted && (
+          <Link className="secondary-button button-link" href="/leaderboard">
+            View full leaderboard
+          </Link>
+        )}
         <p className="fine-print">The more obscure the answer, the bigger the snack haul.</p>
       </section>
     );
@@ -359,7 +415,11 @@ export function Game() {
     return (
       <section className="card reveal-card">
         <p className="eyebrow">The raccoon jury says…</p>
-        <RocketLaunch score={latest.score} tier={latest.tier} />
+        <RocketLaunch
+          scores={results.map((result) => result.score)}
+          tier={latest.tier}
+          maxScore={game.questions.length * 100}
+        />
         <h2>{latest.tier}</h2>
         <p className="submitted-answer">{latest.canonicalAnswer ?? latest.submitted}</p>
         {latest.funFact && (
@@ -393,6 +453,21 @@ export function Game() {
           <div className="answer-review-list">
             {answerKey.map((question) => {
               const played = results[question.position - 1];
+              const search = answerSearches[question.id] ?? "";
+              const searchTerm = normalizeSearch(search);
+              const matchingAnswers = question.answers.filter((accepted) => {
+                if (!searchTerm) return true;
+                return [accepted.canonicalAnswer, ...accepted.aliases]
+                  .some((candidate) => normalizeSearch(candidate).includes(searchTerm));
+              });
+              const rarityGroups = [...RARITY_LEVELS]
+                .reverse()
+                .map((level) => ({
+                  ...level,
+                  answers: matchingAnswers.filter((accepted) => accepted.score === level.score),
+                }))
+                .filter((group) => group.answers.length > 0);
+
               return (
                 <details className="answer-review" key={question.id}>
                   <summary>
@@ -407,19 +482,49 @@ export function Game() {
                   <div className="answer-review-body">
                     <h3>{question.prompt}</h3>
                     {question.answers.length > 0 ? (
-                      <ul className="correct-answer-list">
-                        {question.answers.map((accepted) => (
-                          <li key={`${question.id}-${accepted.canonicalAnswer}`}>
-                            <div>
-                              <strong>{accepted.canonicalAnswer}</strong>
-                              {accepted.funFact && <small>{accepted.funFact}</small>}
-                            </div>
-                            <span className={`answer-score rarity-${accepted.score}`} title={accepted.tier}>
-                              {accepted.score}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      <>
+                        <label className="answer-search-label" htmlFor={`answer-search-${question.id}`}>
+                          Search this answer stash
+                        </label>
+                        <input
+                          className="answer-search-input"
+                          id={`answer-search-${question.id}`}
+                          type="search"
+                          value={search}
+                          onChange={(event) => setAnswerSearches((previous) => ({
+                            ...previous,
+                            [question.id]: event.target.value,
+                          }))}
+                          placeholder="Try an answer or alternate spelling"
+                        />
+                        <p className="answer-search-count" aria-live="polite">
+                          {matchingAnswers.length} of {question.answers.length} accepted answers
+                        </p>
+                        {rarityGroups.length > 0 ? (
+                          <div className="rarity-answer-groups">
+                            {rarityGroups.map((group) => (
+                              <section className="rarity-answer-group" key={`${question.id}-${group.score}`}>
+                                <header className="rarity-group-header">
+                                  <h4>{group.label}</h4>
+                                  <span className={`rarity-group-score rarity-${group.score}`}>{group.score}</span>
+                                </header>
+                                <ul className="correct-answer-list">
+                                  {group.answers.map((accepted) => (
+                                    <li key={`${question.id}-${accepted.canonicalAnswer}`}>
+                                      <div>
+                                        <strong>{accepted.canonicalAnswer}</strong>
+                                        {accepted.funFact && <small>{accepted.funFact}</small>}
+                                      </div>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </section>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="answer-key-status">No accepted answers match “{search}”.</p>
+                        )}
+                      </>
                     ) : (
                       <p className="answer-key-status">No accepted answers have been added yet.</p>
                     )}
@@ -473,6 +578,7 @@ export function Game() {
         )}
       </section>
       <button className="primary-button" onClick={() => void share()}>Share your score</button>
+      <Link className="secondary-button button-link" href="/leaderboard">View full leaderboard</Link>
       <button className="text-button" onClick={start}>Play again</button>
     </section>
   );

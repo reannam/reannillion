@@ -70,6 +70,8 @@ Each file finds its question using both the game slug and `questions.position`, 
 
 For a Supabase project created before fun facts, the 15-point tier, or the leaderboard were added, run `supabase/add-fun-facts-and-too-clever.sql` followed by `supabase/add-leaderboard.sql`. A fresh project using the baseline migration already includes both, so it should not run those upgrade files.
 
+If `/api/game` says the game is not published, run `supabase/publish-game.sql`. Its final query should return `reannillion-2026` with `published` set to `true`.
+
 ### Post-game answer key and leaderboard
 
 The correct-answer bank and leaderboard are not requested or rendered until a player finishes all seven questions. On the results screen, each question shows what the player entered and the points earned; opening it reveals every canonical accepted answer, its score, and any fun fact. Players can then leave a nickname of up to 24 characters with their final score.

@@ -28,6 +28,7 @@ export type LeaderboardEntry = {
 
 export type AnswerKeyAnswer = {
   canonicalAnswer: string;
+  aliases: string[];
   score: number;
   tier: string;
   funFact: string | null;

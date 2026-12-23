@@ -84,7 +84,8 @@ values (
 on conflict (slug) do update set
   title = excluded.title,
   intro = excluded.intro,
-  play_date = excluded.play_date;
+  play_date = excluded.play_date,
+  published = excluded.published;
 
 with selected_game as (
   select id from public.game_days where slug = 'reannillion-2026'
